@@ -10,12 +10,12 @@
 
     玩法
       一排色块只沿色相、饱和度、明度中的一项渐变，打乱后拖回顺序。
-      从左到右变强或变弱都算对。点中一块后，也可用左右方向键移动。
+      正序、倒序都算对。点击或用 Tab 选中色块后，也可用左右方向键移动。
 
     难度
       答对，这一项的相邻色差缩小；答错则放大。
       连续答对两次，色块加一（最多 8）；连续答错两次，色块减一（最少 4）。
-      三关一轮：明度 → 饱和度 → 色相。不设超时，只记录用时。
+      混合模式按色相 → 饱和度 → 明度循环。不设超时，只记录用时。
 
     存档
       写在浏览器 localStorage，键名 gradient-restore-v1。
@@ -25,33 +25,39 @@
   <style>
     /*
       深色底上放一张浅色练习纸，色块在中性灰台面上。
-      主操作是深色胶囊，暂停和回到开始是安静的次要按钮。
+      主操作是橙黄色胶囊，暂停和回到开始是安静的次要按钮。
       答对用绿色提示带过，答错用珊瑚色提示，参考顺序收在底部。
     */
-    :root { color-scheme: light; }
+    :root {
+      color-scheme: light;
+      --muted: #6f665a;
+      --sheet-top: max(32px, 50vh - 280px);
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
+      min-height: 100svh;
       background: #191713;
       color: #2b2620;
       font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
     }
     button, p, h1 { font: inherit; }
+    #app { display: flow-root; padding: 0 20px; }
     .sheet {
       max-width: 860px;
-      margin: 40px auto 56px;
+      margin: var(--sheet-top) auto 32px;
       padding: 40px 40px 32px;
       background: #f4efe6;
       border-radius: 30px;
       box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
     }
-    .intro { margin-top: 9vh; }
+    .intro { max-width: 608px; margin-top: max(28px, 50vh - 220px); }
     .eyebrow {
       margin: 0 0 12px;
       font-size: 12px;
       letter-spacing: 0.26em;
-      color: #8b8172;
+      color: var(--muted);
     }
     h1 {
       margin: 0 0 14px;
@@ -65,18 +71,16 @@
       background-clip: text;
       color: transparent;
     }
-    .lead, .hint, .levels, .detail, .ref-label { margin: 0; line-height: 1.75; }
+    .lead, .hint, .ref-label { margin: 0; line-height: 1.75; }
     .lead {
-      max-width: 30em;
       font-size: 16px;
       line-height: 1.85;
       color: #4d463f;
     }
-    .lead em {
-      font-style: normal;
-      color: #8b8172;
-    }
-    .intro .meta { margin-top: 22px; }
+    .intro .lead, .intro .hint { text-wrap: balance; }
+    .intro .meta { margin-top: 16px; }
+    .intro .streaks { display: inline-flex; gap: inherit; }
+    .intro .dock { margin-top: 24px; }
     .mode-select { position: relative; }
     .mode-btn {
       border: 0;
@@ -99,6 +103,7 @@
       position: absolute;
       left: 0;
       top: calc(100% + 8px);
+      width: max-content;
       min-width: 100%;
       padding: 6px;
       background: #f4efe6;
@@ -119,24 +124,28 @@
       font: inherit;
       font-size: 14px;
       text-align: left;
+      white-space: nowrap;
     }
     .mode-option:hover { background: #ece5d8; }
     .mode-option.on { background: #e2a23a; color: #2b2114; font-weight: 600; }
     .mode-option:focus-visible { outline: 3px solid #2b2620; outline-offset: 2px; }
-    .intro .hint { margin-top: 10px; max-width: 36em; }
-    .hint { margin: 12px 0 0; font-size: 13px; color: #8b8172; }
+    .intro .hint { margin-top: 4px; }
+    .hint { margin-top: 12px; font-size: 14px; color: var(--muted); }
+    .hint.miss { color: #a43b27; font-weight: 600; }
     /* 上方只留这一关和用时，其余收进一行小字。 */
     .top {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 20px;
+      gap: 10px;
+      flex-wrap: wrap;
       margin-bottom: 18px;
     }
     .current {
       display: flex;
       align-items: baseline;
       gap: 10px;
+      white-space: nowrap;
     }
     .current strong {
       font-size: 34px;
@@ -156,13 +165,13 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px 18px;
+      gap: 10px 18px;
       margin: 0 0 2px;
       font-size: 13px;
-      color: #8b8172;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
-    .chip { display: inline-flex; align-items: center; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 8px; position: relative; }
     .chip i { font-style: normal; }
     .chip b {
       min-width: 28px;
@@ -176,15 +185,14 @@
       font-weight: 600;
       line-height: 1;
     }
-    .meta .m-step { background: #f3e6d4; color: #8a6232; }
+    .meta .m-step { background: #f3e6d4; color: #805829; }
+    .intro .m-step { background: #e9e2d4; color: #605649; }
     .meta .m-count { background: #e7e1d6; color: #6a5e52; }
     .meta .m-streak { background: #e3efe6; color: #3d6b52; }
     .meta .m-best { background: #efe6f0; color: #6d5674; }
-    .chip { position: relative; }
     .chip em {
       font-style: normal;
-      font-size: 12px;
-      color: #6f665a;
+      font-size: 13px;
       position: absolute;
       left: 0;
       top: calc(100% + 8px);
@@ -192,34 +200,31 @@
       background: #2b2620;
       color: #f4efe6;
       border-radius: 10px;
-      white-space: nowrap;
-      opacity: 0;
+      width: max-content;
+      max-width: min(18em, 60vw);
+      display: none;
       pointer-events: none;
-      transform: translateY(-3px);
-      transition: opacity 0.12s ease, transform 0.12s ease;
       z-index: 6;
     }
-    .chip.tip em, .chip:focus-within em { opacity: 1; transform: translateY(0); }
+    .chip:last-child em { left: auto; right: 0; }
+    .chip.tip em, .chip:focus-within em { display: block; }
     .current strong { color: #1f7d4e; }
     .time { color: #b06a1f; }
-    /* 台面保持中性灰，色块的边不要吃到纸色。 */
-    .stage {
-      margin-top: 16px;
-      padding: 18px 16px 8px;
+    /* 练习和参考共用中性灰背景和横向间距，每一列上下对齐。 */
+    .stage, .reference {
       background: #c8c8c8;
       border-radius: 22px;
     }
+    .stage { position: relative; margin-top: 16px; }
     .row {
       display: flex;
+      justify-content: center;
       gap: 12px;
-      margin: 0;
-      padding: 8px 10px 16px;
-      overflow-x: auto;
-      touch-action: none;
+      padding: 24px;
     }
-    .tile, .swatch {
-      flex: 1 0 64px;
-      min-width: 64px;
+    .tile, .swatch, .placeholder {
+      flex: 1 1 0;
+      min-width: 0;
       max-width: 112px;
       height: 124px;
       border: 0;
@@ -227,29 +232,32 @@
       padding: 0;
       position: relative;
     }
-    .tile { cursor: grab; touch-action: none; user-select: none; }
-    .tile:active, .tile.dragging { cursor: grabbing; }
+    .tile { appearance: none; opacity: 1; user-select: none; }
+    .tile:enabled { cursor: grab; touch-action: none; }
+    .tile:enabled:active, .tile.dragging { cursor: grabbing; }
     /* 拖动时色块脱离文档流跟着指针走，原位置留给 .placeholder。 */
     .tile.dragging {
       box-shadow: 0 16px 32px rgba(0, 0, 0, 0.26);
       z-index: 5;
       pointer-events: none;
-      border-radius: 16px;
     }
-    .placeholder {
-      flex: 1 0 64px;
-      min-width: 64px;
-      max-width: 112px;
-      height: 124px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.4);
-    }
-    .tile.selected, .tile:focus-visible {
+    .placeholder { background: rgba(255, 255, 255, 0.4); }
+    .tile:focus {
       outline: 3px solid #2b2620;
       outline-offset: 3px;
       z-index: 1;
     }
-    .tile.bad { box-shadow: inset 0 0 0 3px #d9553d; }
+    .tile.bad { box-shadow: inset 0 0 0 3px #d9553d, inset 0 0 0 4px #fff; }
+    .stage.paused .row { visibility: hidden; }
+    .pause-notice {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      font-size: 18px;
+      font-weight: 600;
+    }
     .dock {
       display: flex;
       align-items: center;
@@ -257,16 +265,14 @@
       gap: 10px;
       margin-top: 18px;
     }
-    .dock .detail { margin: 0; font-size: 13px; color: #6f665a; }
-    .ref-label { font-size: 12px; letter-spacing: 0.14em; color: #8b8172; }
-    .answer { margin-top: 30px; }
+    .ref-label { font-size: 14px; color: var(--muted); }
+    .answer { margin-top: 14px; }
     .reference {
-      margin-top: 8px;
-      padding: 10px 10px 12px;
-      background: #c8c8c8;
+      margin-top: 6px;
+      padding-block: 12px;
       border-radius: 16px;
     }
-    .swatch { height: 44px; flex-basis: 44px; min-width: 44px; border-radius: 12px; }
+    .swatch { height: 44px; border-radius: 12px; }
     .btn {
       border: 0;
       cursor: pointer;
@@ -280,35 +286,37 @@
       gap: 8px;
     }
     .btn svg { display: block; flex: none; }
-    .btn-icon { padding: 12px; }
     .btn-icon svg { width: 18px; height: 18px; }
     .btn:focus-visible { outline: 3px solid #2b2620; outline-offset: 3px; }
     .btn-start, .btn-commit {
       background: #e2a23a;
       color: #2b2114;
     }
-    .btn-start:hover, .btn-commit:hover { background: #d4922a; }
+    .btn-start:hover, .btn-commit:enabled:hover { background: #d4922a; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
     .btn-again { background: #d9553d; color: #fff; }
     .btn-again:hover { background: #c24730; }
     /* 次要按钮同高，用浅暖灰填充，不抢主按钮。 */
     .btn-side {
       padding: 12px 18px;
       font-weight: 500;
-      color: #6f665a;
+      color: #605649;
       background: #e9e2d4;
     }
+    .btn-icon { padding: 12px; }
     .btn-side:hover { background: #ded5c4; color: #2b2620; }
     .toast {
       position: fixed;
       z-index: 30;
       left: 50%;
-      top: 24%;
+      top: max(8px, var(--sheet-top) - 68px);
       transform: translate(-50%, 8px);
-      padding: 14px 30px;
+      padding: 12px 22px;
       border-radius: 999px;
-      background: rgba(23, 19, 15, 0.78);
-      color: #f4efe6;
-      font-size: 30px;
+      background: #206343;
+      color: #fff;
+      white-space: nowrap;
+      font-size: clamp(18px, 3vw, 22px);
       font-variant-numeric: tabular-nums;
       pointer-events: none;
       opacity: 0;
@@ -316,6 +324,7 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .toast.sm {
+      background: #2b2620;
       padding: 8px 14px;
       font-size: 14px;
       font-weight: 500;
@@ -347,27 +356,52 @@
       margin-top: 18px;
     }
     .modal-actions .btn { flex: 1; justify-content: center; padding: 10px 18px; }
-    .sr {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      border: 0;
-    }
     @media (max-width: 720px) {
-      .sheet { margin: 14px; padding: 24px 18px 22px; border-radius: 24px; }
+      :root { --sheet-top: max(44px, 45svh - 264px); }
+      #app { padding: 0 14px; }
+      .sheet { margin: var(--sheet-top) auto 20px; padding: 24px 18px 22px; border-radius: 24px; }
       h1 { font-size: 36px; }
-      .current strong { font-size: 28px; }
+      .current { gap: 6px; }
+      .current strong { font-size: clamp(22px, 7vw, 28px); }
+      .time { font-size: clamp(19px, 5.8vw, 24px); }
+      .stage, .reference { margin-inline: -8px; border-radius: 14px; }
+      .row { padding: 12px 8px; gap: clamp(4px, 1.3vw, 9px); }
+      .reference { padding-block: 8px; }
+      .tile, .placeholder, .swatch { border-radius: clamp(6px, 2vw, 14px); }
       .tile, .placeholder { height: 100px; }
+      .tile:focus { outline-width: 2px; outline-offset: 1px; }
+    }
+    @media (max-width: 520px) {
+      .meta { gap: 8px 12px; }
+      .chip { gap: 5px; }
+      .chip b { padding: 0 6px; }
+      .sheet:not(.intro) .meta {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+        column-gap: 20px;
+      }
+      .intro .meta > .chip:nth-child(3) em { left: auto; right: 0; }
+      .intro .dock { gap: 8px; }
+      .intro .btn, .mode-btn { padding-inline: 14px; }
+      .intro .btn-start { padding-inline: 20px; }
+      .keyboard-hint { display: none; }
+    }
+    @media (max-width: 384px) {
+      .intro .btn, .mode-btn {
+        padding-inline: clamp(8px, 12vw - 30px, 16px);
+        gap: 5px;
+        font-size: 14px;
+      }
+      .intro .dock { gap: 6px; }
+    }
+    @media (max-height: 620px) {
+      .mode-menu { top: auto; bottom: calc(100% + 8px); }
     }
   </style>
 </head>
 <body>
   <main id="app"></main>
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status"></div>
   <div id="confirm" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <h2 class="modal-title" id="confirm-title">清空记录</h2>
@@ -606,14 +640,13 @@
     var phase = "intro";
     var tiles = [];
     var startedAt = 0;
-    var elapsedMs = 0;
     var timerId = 0;
-    var selectedId = null;
     var pointer = null;
     var outcome = null;
     var paused = false;
     var awaitingNext = false;
     var advanceTimer = 0;
+    var toastTimer = 0;
     var frozenMs = 0;
 
     function load() {
@@ -650,6 +683,12 @@
       return frozenMs + (performance.now() - startedAt);
     }
 
+    function freezeTimer() {
+      frozenMs = elapsedNow();
+      stopTimer();
+      document.getElementById("elapsed").textContent = fmtTime(frozenMs);
+    }
+
     function startTimer() {
       stopTimer();
       startedAt = performance.now();
@@ -664,12 +703,18 @@
       advanceTimer = 0;
     }
 
+    function hideToast() {
+      clearTimeout(toastTimer);
+      document.getElementById("toast").classList.remove("show");
+    }
+
     function showTimeToast(text, small) {
       var toast = document.getElementById("toast");
+      clearTimeout(toastTimer);
       toast.textContent = text;
       toast.classList.toggle("sm", !!small);
       toast.classList.add("show");
-      setTimeout(function () { toast.classList.remove("show"); }, 680);
+      toastTimer = setTimeout(hideToast, 680);
     }
 
     function goNext() {
@@ -693,6 +738,7 @@
       if (id !== "mix") progress.channel = id;
       save();
       render();
+      document.getElementById("mode-btn").focus();
     }
 
     function deal() {
@@ -706,19 +752,18 @@
       tiles = round.tiles;
       phase = "play";
       outcome = null;
-      selectedId = null;
-      elapsedMs = 0;
       frozenMs = 0;
       paused = false;
       awaitingNext = false;
       clearAdvance();
+      hideToast();
       save();
       render();
       startTimer();
     }
 
     function submit() {
-      if (phase !== "play" || paused || awaitingNext) return;
+      if (phase !== "play" || paused || awaitingNext || pointer) return;
       var values = tiles.map(function (t) { return t.value; });
       var ok = isGradientOrder(values);
       var before = {
@@ -727,52 +772,56 @@
         count: progress.count,
         level: progress.level
       };
-      frozenMs = elapsedNow();
-      elapsedMs = frozenMs;
+      freezeTimer();
       outcome = { ok: ok, before: before, feedback: ok ? null : placementFeedback(tiles) };
       progress = applyResult(progress, ok);
       var nextLevel = Math.round(Number(progress.level));
       progress.level = (Number.isFinite(nextLevel) && nextLevel >= 1 ? nextLevel : 1) + 1;
       save();
-      selectedId = null;
-      pointer = null;
-      stopTimer();
       if (ok) {
         awaitingNext = true;
-        showTimeToast((elapsedMs / 1000).toFixed(1) + " 秒");
-        if (!paused) scheduleAdvance();
+        document.getElementById("submit").disabled = true;
+        document.getElementById("row").inert = true;
+        showTimeToast("✓ 正确 · " + (frozenMs / 1000).toFixed(1) + " 秒");
+        scheduleAdvance();
         return;
       }
       phase = "review";
       render();
+      document.getElementById("next").focus({ preventScroll: true });
     }
 
     function togglePause() {
-      if (phase === "intro") return;
-      paused = !paused;
-      if (paused) {
-        if (!awaitingNext) frozenMs = elapsedNow();
-        stopTimer();
+      if (phase !== "play" || pointer) return;
+      if (!paused) {
+        // 先结算本段用时，再进入暂停状态。
+        freezeTimer();
+        paused = true;
         clearAdvance();
-      } else if (awaitingNext) {
-        scheduleAdvance();
-      } else if (phase === "play") {
-        startTimer();
+      } else {
+        paused = false;
+        if (awaitingNext) scheduleAdvance();
+        else startTimer();
       }
+      document.querySelector(".stage").classList.toggle("paused", paused);
+      document.getElementById("pause-notice").textContent = paused ? "已暂停" : "";
+      document.getElementById("submit").disabled = paused || awaitingNext;
       var btn = document.getElementById("pause");
-      if (btn) {
-        btn.innerHTML = paused ? ICONS.play : ICONS.pause;
-        btn.setAttribute("aria-label", paused ? "继续" : "暂停");
-        btn.title = paused ? "继续" : "暂停";
-      }
+      btn.innerHTML = paused ? ICONS.play + "<span>继续</span>" : ICONS.pause;
+      btn.setAttribute("aria-label", paused ? "继续" : "暂停");
+      btn.title = paused ? "继续" : "暂停";
     }
 
     function openResetConfirm() {
       document.getElementById("confirm").hidden = false;
+      app.inert = true;
+      document.getElementById("confirm-no").focus();
     }
 
     function closeResetConfirm() {
       document.getElementById("confirm").hidden = true;
+      app.inert = false;
+      document.getElementById("reset").focus();
     }
 
     function resetProgress() {
@@ -786,19 +835,23 @@
       clearAdvance();
       stopTimer();
       render();
+      document.getElementById("start").focus();
       showTimeToast("已清空", true);
     }
 
     function chip(label, value, tone, note) {
-      return '<span class="chip" tabindex="0"><i>' + label + '</i><b class="' + tone + '">' + value + "</b>" +
+      return '<span class="chip"' + (note ? ' tabindex="0"' : "") + '><i>' + label + '</i><b class="' + tone + '">' + value + "</b>" +
         (note ? "<em>" + note + "</em>" : "") + "</span>";
+    }
+
+    function streakChips() {
+      return chip("连续正确", progress.consec, "m-streak", "答错后重新计数") +
+        chip("最佳连续", progress.best, "m-best", "连续答对的最高次数");
     }
 
     function metaLine(channel, step, count) {
       return chip("相邻色差", formatStep(channel, step), "m-step") +
-        chip("色块", count, "m-count") +
-        chip("连续正确", progress.consec, "m-streak", "当前连着过关的次数，失败后重新计数") +
-        chip("最佳连续", progress.best, "m-best", "连着过关的最高次数，会一直保留");
+        chip("色块", count, "m-count") + streakChips();
     }
 
     /* 内联图标，随按钮文字颜色变化。 */
@@ -813,12 +866,10 @@
     };
 
     function tileButton(tile, index, bad) {
-      var classes = ["tile"];
-      if (tile.id === selectedId) classes.push("selected");
-      if (pointer && pointer.dragging && pointer.tileId === tile.id) classes.push("dragging");
-      if (bad) classes.push("bad");
-      return '<button type="button" class="' + classes.join(" ") + '" data-id="' + tile.id + '" style="background:' + tile.css + '">' +
-        '<span class="sr">色块 ' + (index + 1) + "</span></button>";
+      var label = "色块 " + (index + 1) + (bad ? "，位置不正确" : "");
+      return '<button type="button" class="tile' + (bad ? " bad" : "") + '" data-id="' + tile.id +
+        '" aria-label="' + label + '" style="background:' + tile.css + '"' +
+        (phase === "review" ? " disabled" : "") + "></button>";
     }
 
     function render() {
@@ -835,10 +886,9 @@
           '<section class="sheet intro">' +
           '<p class="eyebrow">色彩练习</p>' +
           "<h1>渐变归位</h1>" +
-          '<p class="lead">把打乱的色块拖回一条渐变，从左到右变强或变弱都算对。<em>答对，色差变小、色块变多；答错，色差变大、连续正确归零。</em></p>' +
-          '<div class="meta">' + levels +
-          chip("连续正确", progress.consec, "m-streak", "当前连着过关的次数，失败后重新计数") +
-          chip("最佳连续", progress.best, "m-best", "连着过关的最高次数，会一直保留") + "</div>" +
+          '<p class="lead">拖动色块排出渐变，正序、倒序都可以。</p>' +
+          '<p class="hint">难度自动调整，色差越小越难分辨。</p>' +
+          '<div class="meta">' + levels + '<span class="streaks">' + streakChips() + "</span></div>" +
           '<div class="dock"><button type="button" class="btn btn-start" id="start">' + ICONS.play + '<span>开始</span></button>' +
           '<div class="mode-select"><button type="button" class="mode-btn" id="mode-btn" aria-haspopup="listbox" aria-expanded="false">' + modeLabel(progress.mode) + ICONS.chevron + "</button>" +
           '<div class="mode-menu" id="mode-menu" role="listbox" aria-label="调整模式" hidden>' +
@@ -854,7 +904,7 @@
         if (!Number.isFinite(level) || level < 1) level = 1;
         var step = phase === "review" ? outcome.before.step : progress.steps[progress.channel];
         var count = phase === "review" ? outcome.before.count : progress.count;
-        var timeText = phase === "review" ? fmtTime(elapsedMs) : "0.0s";
+        var timeText = fmtTime(frozenMs);
         var stage = '<div class="row" id="row">';
         for (var i = 0; i < tiles.length; i++) {
           var bad = outcome && outcome.feedback ? outcome.feedback.bad[i] : false;
@@ -863,22 +913,24 @@
         stage += "</div>";
         var dock = "";
         var reference = "";
-        var sides = '<button type="button" class="btn btn-side btn-icon" id="pause" aria-label="' + (paused ? "继续" : "暂停") + '" title="' + (paused ? "继续" : "暂停") + '">' + (paused ? ICONS.play : ICONS.pause) + "</button>" +
-          '<button type="button" class="btn btn-side btn-icon" id="give-up" aria-label="回到开始" title="回到开始">' + ICONS.home + "</button>";
+        var playHint = "";
+        var home = '<button type="button" class="btn btn-side btn-icon" id="give-up" aria-label="回到开始" title="回到开始">' + ICONS.home + "</button>";
         if (phase === "play") {
-          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="submit">' + ICONS.check + '<span>确认</span></button>' + sides + "</div>";
+          playHint = '<p class="hint">拖动色块调整顺序。<span class="keyboard-hint">也可以用 Tab 选中色块，再按 ← 或 → 移动。</span></p>';
+          stage += '<div class="pause-notice" id="pause-notice" role="status"></div>';
+          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="submit">' + ICONS.check + '<span>确认</span></button>' +
+            '<button type="button" class="btn btn-side btn-icon" id="pause" aria-label="暂停" title="暂停">' + ICONS.pause + "</button>" + home + "</div>";
         } else {
+          var mistakes = outcome.feedback.bad.filter(Boolean).length;
+          playHint = '<p class="hint miss" role="status">有 ' + mistakes + ' 个位置不正确</p>';
           var refs = "";
           var target = outcome.feedback.target;
           for (var j = 0; j < target.length; j++) {
             refs += '<div class="swatch" style="background:' + target[j].css + '"></div>';
           }
-          dock = '<div class="dock miss" role="status"><button type="button" class="btn btn-again" id="next">' + ICONS.arrow + '<span>下一关</span></button>' + sides + "</div>";
+          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="next">' + ICONS.arrow + '<span>下一关</span></button>' + home + "</div>";
           reference = '<section class="answer"><p class="ref-label">正确参考顺序</p><div class="row reference">' + refs + "</div></section>";
         }
-        var playHint = phase === "play"
-          ? '<p class="hint">轻轻拖动色块即可换位。点中一块后，也可以用左右方向键移动。</p>'
-          : "";
         app.innerHTML =
           '<section class="sheet">' +
           '<header class="top"><div class="current"><strong class="lv">第 ' + level + ' 关</strong><span class="sep">·</span><strong>' + CHANNELS[channel].label + "</strong></div>" +
@@ -886,8 +938,8 @@
           '<p class="meta">' + metaLine(channel, step, count) + "</p>" +
           playHint +
           '<div class="stage">' + stage + "</div>" +
-          dock +
           reference +
+          dock +
           "</section>";
       }
       var startBtn = document.getElementById("start");
@@ -917,59 +969,42 @@
       var pauseBtn = document.getElementById("pause");
       if (pauseBtn) pauseBtn.addEventListener("click", togglePause);
       if (giveUpBtn) giveUpBtn.addEventListener("click", function () {
+        if (pointer) return;
         phase = "intro";
-        pointer = null;
         paused = false;
         awaitingNext = false;
         clearAdvance();
+        hideToast();
         stopTimer();
         render();
+        document.getElementById("start").focus();
       });
     }
 
     /* ---------- 拖动 ----------
        被拖的色块改为 fixed，用 translate3d 跟着指针，不重建整行。
-       行里留一个占位块，指针越过相邻色块中线时才移动占位，松手后色块落回占位处。
+       行里留一个占位块，松手后色块落回占位处。鼠标和键盘共用按钮焦点作为选中状态。
     */
 
-    function moveTile(id, toIndex) {
-      var from = -1;
-      for (var i = 0; i < tiles.length; i++) if (tiles[i].id === id) from = i;
-      if (from < 0 || toIndex < 0 || toIndex >= tiles.length || from === toIndex) return false;
-      var moved = tiles[from];
-      var next = [];
-      for (var k = 0; k < tiles.length; k++) if (tiles[k].id !== id) next.push(tiles[k]);
-      next.splice(toIndex, 0, moved);
-      tiles = next;
-      var row = document.getElementById("row");
-      var el = row && row.querySelector('.tile[data-id="' + id + '"]');
-      if (el) {
-        el.remove();
-        row.insertBefore(el, row.children[toIndex] || null);
-      }
-      return true;
+    function syncTileOrder() {
+      var nodes = document.querySelectorAll("#row .tile");
+      var byId = {};
+      for (var i = 0; i < tiles.length; i++) byId[tiles[i].id] = tiles[i];
+      tiles = Array.from(nodes, function (node, index) {
+        node.setAttribute("aria-label", "色块 " + (index + 1));
+        return byId[node.dataset.id];
+      });
     }
 
-    function markSelected() {
-      var row = document.getElementById("row");
-      if (!row) return;
-      var nodes = row.querySelectorAll(".tile");
-      for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle("selected", nodes[i].dataset.id === selectedId);
-    }
-
-    function liftTile(e) {
+    function liftTile() {
       var el = pointer.el;
       var rect = el.getBoundingClientRect();
       var placeholder = document.createElement("div");
       placeholder.className = "placeholder";
-      placeholder.style.height = rect.height + "px";
-      placeholder.style.flexBasis = rect.width + "px";
-      placeholder.style.minWidth = rect.width + "px";
-      placeholder.style.maxWidth = rect.width + "px";
       el.parentNode.insertBefore(placeholder, el);
       pointer.placeholder = placeholder;
-      pointer.grabX = e.clientX - rect.left;
-      pointer.grabY = e.clientY - rect.top;
+      pointer.grabX = pointer.x - rect.left;
+      pointer.grabY = pointer.y - rect.top;
       el.classList.add("dragging");
       el.style.position = "fixed";
       el.style.left = "0";
@@ -979,8 +1014,6 @@
       el.style.margin = "0";
       document.body.appendChild(el);
       pointer.dragging = true;
-      selectedId = pointer.tileId;
-      moveGhost(e);
     }
 
     /* 左右跟着指针，哪怕指针已离开台面。上下只允许在台面上下一小段里浮动。 */
@@ -996,24 +1029,26 @@
       pointer.el.style.transform = "translate3d(" + (e.clientX - pointer.grabX) + "px," + y + "px,0)";
     }
 
-    /* 只要指针探进邻块约四分之一宽就换位，不必拖到格子中线。 */
+    /* 指针探进邻块约四分之一宽就换位。快速拖动时，一次可以跨过多块。 */
     function parkPlaceholder(clientX) {
-      var row = document.getElementById("row");
       var placeholder = pointer.placeholder;
-      if (!row || !placeholder) return;
-      var next = placeholder.nextElementSibling;
-      var prev = placeholder.previousElementSibling;
-      if (next && next.classList.contains("tile")) {
-        var nr = next.getBoundingClientRect();
-        if (clientX > nr.left + Math.min(28, nr.width * 0.28)) {
-          row.insertBefore(next, placeholder);
-          return;
-        }
+      var right = placeholder;
+      var left = placeholder;
+      while (right.nextElementSibling) {
+        var nr = right.nextElementSibling.getBoundingClientRect();
+        if (clientX <= nr.left + Math.min(28, nr.width * 0.28)) break;
+        right = right.nextElementSibling;
       }
-      if (prev && prev.classList.contains("tile")) {
-        var pr = prev.getBoundingClientRect();
-        if (clientX < pr.right - Math.min(28, pr.width * 0.28)) row.insertBefore(placeholder, prev);
+      if (right !== placeholder) {
+        right.after(placeholder);
+        return;
       }
+      while (left.previousElementSibling) {
+        var pr = left.previousElementSibling.getBoundingClientRect();
+        if (clientX >= pr.right - Math.min(28, pr.width * 0.28)) break;
+        left = left.previousElementSibling;
+      }
+      if (left !== placeholder) left.before(placeholder);
     }
 
     function dropTile() {
@@ -1027,25 +1062,17 @@
       el.style.height = "";
       el.style.margin = "";
       el.style.transform = "";
-      if (placeholder && placeholder.parentNode) placeholder.parentNode.insertBefore(el, placeholder);
-      if (placeholder) placeholder.remove();
-      var row = document.getElementById("row");
-      if (!row) return;
-      var byId = {};
-      for (var i = 0; i < tiles.length; i++) byId[tiles[i].id] = tiles[i];
-      var next = [];
-      var nodes = row.querySelectorAll(".tile");
-      for (var n = 0; n < nodes.length; n++) if (byId[nodes[n].dataset.id]) next.push(byId[nodes[n].dataset.id]);
-      if (next.length === tiles.length) tiles = next;
+      placeholder.replaceWith(el);
+      syncTileOrder();
     }
 
     document.addEventListener("pointerdown", function (e) {
-      if (phase !== "play" || paused || awaitingNext || e.button !== 0) return;
+      if (phase !== "play" || paused || awaitingNext || pointer || e.button !== 0) return;
       var tile = e.target.closest(".tile");
       if (!tile || !tile.dataset.id) return;
+      tile.parentNode.setPointerCapture(e.pointerId);
       pointer = {
         id: e.pointerId,
-        tileId: tile.dataset.id,
         x: e.clientX,
         y: e.clientY,
         dragging: false,
@@ -1058,16 +1085,10 @@
       if (!pointer || e.pointerId !== pointer.id || phase !== "play" || paused) return;
       if (!pointer.dragging) {
         if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) < 8) return;
-        liftTile(e);
+        liftTile();
       }
       e.preventDefault();
       moveGhost(e);
-      var row = document.getElementById("row");
-      if (row) {
-        var edge = row.getBoundingClientRect();
-        if (e.clientX < edge.left + 28) row.scrollLeft -= 14;
-        if (e.clientX > edge.right - 28) row.scrollLeft += 14;
-      }
       parkPlaceholder(e.clientX);
     }, { passive: false });
 
@@ -1076,26 +1097,32 @@
 
     function endPointer(e) {
       if (!pointer || e.pointerId !== pointer.id) return;
-      var wasDrag = pointer.dragging;
-      selectedId = pointer.tileId;
-      if (wasDrag) dropTile();
+      if (pointer.dragging) dropTile();
+      pointer.el.focus({ preventScroll: true });
       pointer = null;
-      markSelected();
     }
 
     document.addEventListener("keydown", function (e) {
-      if (phase !== "play" || paused || awaitingNext || !selectedId) return;
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      var target = e.target;
-      if (target && target.tagName === "BUTTON" && !target.classList.contains("tile")) return;
-      e.preventDefault();
-      var from = -1;
-      for (var i = 0; i < tiles.length; i++) if (tiles[i].id === selectedId) from = i;
-      var to = e.key === "ArrowLeft" ? from - 1 : from + 1;
-      if (moveTile(selectedId, to)) {
-        var focused = document.querySelector('.tile[data-id="' + selectedId + '"]');
-        if (focused) focused.focus();
+      if (e.key === "Escape" && phase === "intro") {
+        if (!document.getElementById("confirm").hidden) closeResetConfirm();
+        else if (!document.getElementById("mode-menu").hidden) {
+          document.getElementById("mode-btn").click();
+          document.getElementById("mode-btn").focus();
+        }
+        return;
       }
+      if (phase !== "play" || paused || awaitingNext || pointer) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      var tile = e.target.closest(".tile");
+      if (!tile) return;
+      e.preventDefault();
+      var left = e.key === "ArrowLeft";
+      var neighbor = left ? tile.previousElementSibling : tile.nextElementSibling;
+      if (!neighbor) return;
+      if (left) neighbor.before(tile);
+      else neighbor.after(tile);
+      syncTileOrder();
+      tile.focus();
     });
 
     var tipTimer = 0;
