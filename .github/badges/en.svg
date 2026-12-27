@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="24" viewBox="0 0 96 24" role="img" aria-label="English">
+  <title>English</title>
+  <rect width="96" height="24" rx="5" fill="#0f766e"/>
+  <path fill="#29384e" d="M5 0h23v24H5a5 5 0 0 1-5-5V5a5 5 0 0 1 5-5Z"/>
+  <g fill="none" stroke="#fff" stroke-width="1.2">
+    <circle cx="14" cy="12" r="7"/>
+    <ellipse cx="14" cy="12" rx="3.1" ry="7"/>
+    <path d="M7 12h14"/>
+  </g>
+  <text x="62" y="16.5" fill="#fff" text-anchor="middle" font-family="-apple-system, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500">English</text>
+</svg>
