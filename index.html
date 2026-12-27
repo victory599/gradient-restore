@@ -21,6 +21,7 @@
       写在浏览器 localStorage，键名 gradient-restore-v1。
       内容是三项色差、色块数量、下一关通道、最佳连续。
       换浏览器、或改用另一种方式打开，记录不共用。开始页可以清空。
+      首页可切换中英文。语言偏好单独保存，清空练习记录时保留。
   -->
   <style>
     /*
@@ -53,12 +54,35 @@
       box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
     }
     .intro { max-width: 608px; margin-top: max(28px, 50vh - 220px); }
+    .intro-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: -10px 0 4px;
+    }
     .eyebrow {
-      margin: 0 0 12px;
+      margin: 0;
       font-size: 12px;
       letter-spacing: 0.26em;
       color: var(--muted);
     }
+    .language {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      margin-right: -10px;
+      min-height: 38px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #605649;
+      background: transparent;
+      border: 0;
+      border-radius: 99px;
+      cursor: pointer;
+    }
+    .language:hover { background: #e9e2d4; color: #2b2620; }
+    .language:focus-visible { outline: 3px solid #2b2620; outline-offset: 2px; }
     h1 {
       margin: 0 0 14px;
       font-size: 46px;
@@ -342,7 +366,7 @@
     .modal[hidden] { display: none; }
     .modal-card {
       width: 300px;
-      max-width: calc(100% - 48px);
+      max-width: 100%;
       padding: 24px 24px 20px;
       background: #f4efe6;
       border-radius: 24px;
@@ -356,13 +380,18 @@
       margin-top: 18px;
     }
     .modal-actions .btn { flex: 1; justify-content: center; padding: 10px 18px; }
+    body:lang(en) { font-family: system-ui, sans-serif; }
+    .eyebrow:lang(en) { text-transform: uppercase; letter-spacing: 0.15em; }
+    h1:lang(en) { letter-spacing: -0.035em; }
     @media (max-width: 720px) {
       :root { --sheet-top: max(44px, 45svh - 264px); }
       #app { padding: 0 14px; }
       .sheet { margin: var(--sheet-top) auto 20px; padding: 24px 18px 22px; border-radius: 24px; }
       h1 { font-size: 36px; }
+      h1:lang(en) { font-size: clamp(27px, 9vw, 38px); }
       .current { gap: 6px; }
       .current strong { font-size: clamp(22px, 7vw, 28px); }
+      .current strong:lang(en) { font-size: clamp(18px, 5.9vw, 28px); letter-spacing: -0.02em; }
       .time { font-size: clamp(19px, 5.8vw, 24px); }
       .stage, .reference { margin-inline: -8px; border-radius: 14px; }
       .row { padding: 12px 8px; gap: clamp(4px, 1.3vw, 9px); }
@@ -384,6 +413,9 @@
       .intro .dock { gap: 8px; }
       .intro .btn, .mode-btn { padding-inline: 14px; }
       .intro .btn-start { padding-inline: 20px; }
+      .intro:lang(en) #reset { padding: 12px; }
+      .intro:lang(en) #reset span { display: none; }
+      .intro:lang(en) .meta > .chip:nth-child(2) em { left: 50%; transform: translateX(-50%); }
       .keyboard-hint { display: none; }
     }
     @media (max-width: 384px) {
@@ -393,6 +425,10 @@
         font-size: 14px;
       }
       .intro .dock { gap: 6px; }
+      .intro:lang(en) .meta > .chip { flex-direction: column; gap: 4px; }
+      .intro:lang(en) .streaks { width: 100%; }
+      .dock:lang(en), .dock:lang(en) .btn { gap: 6px; }
+      .btn-commit:lang(en) { padding-inline: 12px; }
     }
     @media (max-height: 620px) {
       .mode-menu { top: auto; bottom: calc(100% + 8px); }
@@ -403,12 +439,12 @@
   <main id="app"></main>
   <div id="toast" class="toast" role="status"></div>
   <div id="confirm" class="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-      <h2 class="modal-title" id="confirm-title">清空记录</h2>
-      <p class="modal-copy">色差和最佳连续会清掉。</p>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+      <h2 class="modal-title" id="confirm-title"></h2>
+      <p class="modal-copy" id="confirm-copy"></p>
       <div class="modal-actions">
-        <button type="button" class="btn btn-again" id="confirm-yes">清空</button>
-        <button type="button" class="btn btn-side" id="confirm-no">取消</button>
+        <button type="button" class="btn btn-again" id="confirm-yes"></button>
+        <button type="button" class="btn btn-side" id="confirm-no"></button>
       </div>
     </div>
   </div>
@@ -416,12 +452,7 @@
     /* ---------- 出题与难度 ---------- */
 
     var ORDER = ["h", "s", "l"];
-    var MODES = [
-      { id: "h", label: "色相" },
-      { id: "s", label: "饱和度" },
-      { id: "l", label: "明度" },
-      { id: "mix", label: "混合" }
-    ];
+    var MODES = ORDER.concat("mix");
     var MIN_COUNT = 4;
     var MAX_COUNT = 8;
     /*
@@ -430,9 +461,9 @@
       lo/hi 或 span 是这条渐变允许占用的范围，避免贴到纯黑、纯白或绕过色相环。
     */
     var CHANNELS = {
-      l: { id: "l", label: "明度", minStep: 2.5, maxStep: 14, startStep: 10, lo: 16, hi: 86 },
-      s: { id: "s", label: "饱和度", minStep: 3, maxStep: 16, startStep: 12, lo: 14, hi: 90 },
-      h: { id: "h", label: "色相", minStep: 4, maxStep: 24, startStep: 18, span: 140 }
+      l: { id: "l", minStep: 2.5, maxStep: 14, startStep: 10, lo: 16, hi: 86 },
+      s: { id: "s", minStep: 3, maxStep: 16, startStep: 12, lo: 14, hi: 90 },
+      h: { id: "h", minStep: 4, maxStep: 24, startStep: 18, span: 140 }
     };
 
     function clamp(n, lo, hi) {
@@ -632,9 +663,100 @@
       };
     }
 
-    /* ---------- 界面 ---------- */
+    /* ---------- 语言与本地存档 ---------- */
+
+    var MESSAGES = {
+      "zh-CN": {
+        title: "渐变归位", eyebrow: "色彩练习", language: "简体中文",
+        lead: "拖动色块排出渐变，正序、倒序都可以。",
+        hint: "难度自动调整，色差越小越难分辨。",
+        modes: { h: "色相", s: "饱和度", l: "明度", mix: "混合" },
+        notes: { h: "颜色的种类，如红、绿、蓝", s: "颜色的浓淡程度", l: "颜色的明暗程度" },
+        modeMenu: "调整模式", start: "开始", home: "回到开始",
+        step: "相邻色差", count: "色块", streak: "连续正确", best: "最佳连续",
+        streakNote: "答错后重新计数", bestNote: "连续答对的最高次数",
+        level: function (n) { return "第 " + n + " 关"; },
+        tile: function (n, bad) { return "色块 " + n + (bad ? "，位置不正确" : ""); },
+        drag: "拖动色块调整顺序。",
+        keyboard: "也可以用 Tab 选中色块，再按 ← 或 → 移动。",
+        check: "确认", pause: "暂停", paused: "已暂停", resume: "继续",
+        correct: function (seconds) { return "✓ 正确 · " + seconds + " 秒"; },
+        mistakes: function (n) { return "有 " + n + " 个位置不正确"; },
+        reference: "正确参考顺序", next: "下一关",
+        reset: "清空记录", resetTitle: "清空记录",
+        resetCopy: "将重置关卡、模式、难度和连续答对记录。",
+        confirm: "清空", cancel: "取消", cleared: "已清空"
+      },
+      en: {
+        title: "Gradient Restore", eyebrow: "Color practice", language: "English",
+        lead: "Drag the tiles into a gradient. Either direction works.",
+        hint: "As you improve, the colors get closer together.",
+        modes: { h: "Hue", s: "Saturation", l: "Lightness", mix: "Mixed" },
+        notes: { h: "The color family, like red or blue", s: "How vivid or muted a color is", l: "How light or dark a color is" },
+        modeMenu: "Choose a mode", start: "Start", home: "Back to start",
+        step: "Color step", count: "Tiles", streak: "Streak", best: "Best streak",
+        streakNote: "A miss ends your streak", bestNote: "Your longest streak",
+        level: function (n) { return "Level " + n; },
+        tile: function (n, bad) { return "Tile " + n + (bad ? ", out of place" : ""); },
+        drag: "Drag tiles to reorder them.",
+        keyboard: " Or use Tab to select and ← or → to move.",
+        check: "Check", pause: "Pause", paused: "Paused", resume: "Resume",
+        correct: function (seconds) { return "✓ Correct · " + seconds + "s"; },
+        mistakes: function (n) { return n === 1 ? "1 tile is out of place" : n + " tiles are out of place"; },
+        reference: "Correct order", next: "Next",
+        reset: "Reset progress", resetTitle: "Reset progress?",
+        resetCopy: "This resets your level, mode, difficulty, and streaks.",
+        confirm: "Reset", cancel: "Cancel", cleared: "Progress reset"
+      }
+    };
 
     var STORAGE_KEY = "gradient-restore-v1";
+    var LANGUAGE_KEY = "gradient-restore-language";
+    var language = readLocal(LANGUAGE_KEY);
+    if (language !== "zh-CN" && language !== "en") {
+      language = /^zh(-|$)/i.test(navigator.language) ? "zh-CN" : "en";
+    }
+    var ui;
+
+    function readLocal(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function writeLocal(key, value) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch (err) {
+        // 浏览器禁用本地存储时，仍可在当前页面切换语言和练习。
+      }
+    }
+
+    function updateLanguage() {
+      ui = MESSAGES[language];
+      document.documentElement.lang = language;
+      document.title = ui.title;
+      document.getElementById("confirm-title").textContent = ui.resetTitle;
+      document.getElementById("confirm-copy").textContent = ui.resetCopy;
+      document.getElementById("confirm-yes").textContent = ui.confirm;
+      document.getElementById("confirm-no").textContent = ui.cancel;
+    }
+
+    function switchLanguage(event) {
+      language = event.currentTarget.lang;
+      writeLocal(LANGUAGE_KEY, language);
+      hideToast();
+      document.getElementById("toast").textContent = "";
+      updateLanguage();
+      render();
+      document.getElementById("language").focus();
+    }
+
+    /* ---------- 界面 ---------- */
+
     var app = document.getElementById("app");
     var progress = sanitizeState(load());
     var phase = "intro";
@@ -651,14 +773,14 @@
 
     function load() {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        return JSON.parse(readLocal(STORAGE_KEY));
       } catch (err) {
         return null;
       }
     }
 
     function save() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      writeLocal(STORAGE_KEY, JSON.stringify({
         steps: progress.steps,
         count: progress.count,
         best: progress.best,
@@ -728,11 +850,6 @@
       advanceTimer = setTimeout(goNext, 720);
     }
 
-    function modeLabel(id) {
-      for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i].label;
-      return "混合";
-    }
-
     function selectMode(id) {
       progress.mode = id;
       if (id !== "mix") progress.channel = id;
@@ -782,7 +899,7 @@
         awaitingNext = true;
         document.getElementById("submit").disabled = true;
         document.getElementById("row").inert = true;
-        showTimeToast("✓ 正确 · " + (frozenMs / 1000).toFixed(1) + " 秒");
+        showTimeToast(ui.correct((frozenMs / 1000).toFixed(1)));
         scheduleAdvance();
         return;
       }
@@ -804,12 +921,12 @@
         else startTimer();
       }
       document.querySelector(".stage").classList.toggle("paused", paused);
-      document.getElementById("pause-notice").textContent = paused ? "已暂停" : "";
+      document.getElementById("pause-notice").textContent = paused ? ui.paused : "";
       document.getElementById("submit").disabled = paused || awaitingNext;
       var btn = document.getElementById("pause");
-      btn.innerHTML = paused ? ICONS.play + "<span>继续</span>" : ICONS.pause;
-      btn.setAttribute("aria-label", paused ? "继续" : "暂停");
-      btn.title = paused ? "继续" : "暂停";
+      btn.innerHTML = paused ? ICONS.play + "<span>" + ui.resume + "</span>" : ICONS.pause;
+      btn.title = paused ? ui.resume : ui.pause;
+      btn.setAttribute("aria-label", btn.title);
     }
 
     function openResetConfirm() {
@@ -826,7 +943,7 @@
 
     function resetProgress() {
       closeResetConfirm();
-      localStorage.removeItem(STORAGE_KEY);
+      writeLocal(STORAGE_KEY, null);
       progress = initialState();
       phase = "intro";
       outcome = null;
@@ -836,7 +953,7 @@
       stopTimer();
       render();
       document.getElementById("start").focus();
-      showTimeToast("已清空", true);
+      showTimeToast(ui.cleared, true);
     }
 
     function chip(label, value, tone, note) {
@@ -845,17 +962,18 @@
     }
 
     function streakChips() {
-      return chip("连续正确", progress.consec, "m-streak", "答错后重新计数") +
-        chip("最佳连续", progress.best, "m-best", "连续答对的最高次数");
+      return chip(ui.streak, progress.consec, "m-streak", ui.streakNote) +
+        chip(ui.best, progress.best, "m-best", ui.bestNote);
     }
 
     function metaLine(channel, step, count) {
-      return chip("相邻色差", formatStep(channel, step), "m-step") +
-        chip("色块", count, "m-count") + streakChips();
+      return chip(ui.step, formatStep(channel, step), "m-step") +
+        chip(ui.count, count, "m-count") + streakChips();
     }
 
     /* 内联图标，随按钮文字颜色变化。 */
     var ICONS = {
+      globe: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></svg>',
       play: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg>',
       pause: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
       home: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/></svg>',
@@ -866,7 +984,7 @@
     };
 
     function tileButton(tile, index, bad) {
-      var label = "色块 " + (index + 1) + (bad ? "，位置不正确" : "");
+      var label = ui.tile(index + 1, bad);
       return '<button type="button" class="tile' + (bad ? " bad" : "") + '" data-id="' + tile.id +
         '" aria-label="' + label + '" style="background:' + tile.css + '"' +
         (phase === "review" ? " disabled" : "") + "></button>";
@@ -874,29 +992,29 @@
 
     function render() {
       if (phase === "intro") {
-        var notes = {
-          l: "颜色的明暗程度",
-          s: "颜色的浓淡程度",
-          h: "颜色的种类，如红、绿、蓝"
-        };
+        var targetLanguage = language === "zh-CN" ? "en" : "zh-CN";
         var levels = ORDER.map(function (id) {
-          return chip(CHANNELS[id].label, formatStep(id, progress.steps[id]), "m-step", notes[id]);
+          return chip(ui.modes[id], formatStep(id, progress.steps[id]), "m-step", ui.notes[id]);
         }).join("");
         app.innerHTML =
           '<section class="sheet intro">' +
-          '<p class="eyebrow">色彩练习</p>' +
-          "<h1>渐变归位</h1>" +
-          '<p class="lead">拖动色块排出渐变，正序、倒序都可以。</p>' +
-          '<p class="hint">难度自动调整，色差越小越难分辨。</p>' +
+          '<header class="intro-head"><p class="eyebrow">' + ui.eyebrow + '</p>' +
+          '<button type="button" class="language" id="language" lang="' + targetLanguage + '">' +
+          ICONS.globe + MESSAGES[targetLanguage].language + "</button></header>" +
+          "<h1>" + ui.title + "</h1>" +
+          '<p class="lead">' + ui.lead + "</p>" +
+          '<p class="hint">' + ui.hint + "</p>" +
           '<div class="meta">' + levels + '<span class="streaks">' + streakChips() + "</span></div>" +
-          '<div class="dock"><button type="button" class="btn btn-start" id="start">' + ICONS.play + '<span>开始</span></button>' +
-          '<div class="mode-select"><button type="button" class="mode-btn" id="mode-btn" aria-haspopup="listbox" aria-expanded="false">' + modeLabel(progress.mode) + ICONS.chevron + "</button>" +
-          '<div class="mode-menu" id="mode-menu" role="listbox" aria-label="调整模式" hidden>' +
-          MODES.map(function (mode) {
-            return '<button type="button" class="mode-option' + (progress.mode === mode.id ? " on" : "") + '" data-mode="' + mode.id + '" role="option" aria-selected="' + (progress.mode === mode.id) + '">' + mode.label + "</button>";
+          '<div class="dock"><button type="button" class="btn btn-start" id="start">' + ICONS.play + '<span>' + ui.start + '</span></button>' +
+          '<div class="mode-select"><button type="button" class="mode-btn" id="mode-btn" aria-haspopup="listbox" aria-expanded="false">' + ui.modes[progress.mode] + ICONS.chevron + "</button>" +
+          '<div class="mode-menu" id="mode-menu" role="listbox" aria-label="' + ui.modeMenu + '" hidden>' +
+          MODES.map(function (id) {
+            return '<button type="button" class="mode-option' + (progress.mode === id ? " on" : "") + '" data-mode="' + id + '" role="option" aria-selected="' + (progress.mode === id) + '">' + ui.modes[id] + "</button>";
           }).join("") +
           "</div></div>" +
-          '<button type="button" class="btn btn-side" id="reset">' + ICONS.trash + '<span>清空记录</span></button></div></section>';
+          '<button type="button" class="btn btn-side" id="reset" aria-label="' + ui.reset + '" title="' + ui.reset + '">' +
+          ICONS.trash + '<span>' + ui.reset + '</span></button></div></section>';
+        document.getElementById("language").addEventListener("click", switchLanguage);
       } else {
         var channel = phase === "review" ? outcome.before.channel : progress.channel;
         var level = phase === "review" ? outcome.before.level : progress.level;
@@ -914,26 +1032,26 @@
         var dock = "";
         var reference = "";
         var playHint = "";
-        var home = '<button type="button" class="btn btn-side btn-icon" id="give-up" aria-label="回到开始" title="回到开始">' + ICONS.home + "</button>";
+        var home = '<button type="button" class="btn btn-side btn-icon" id="give-up" aria-label="' + ui.home + '" title="' + ui.home + '">' + ICONS.home + "</button>";
         if (phase === "play") {
-          playHint = '<p class="hint">拖动色块调整顺序。<span class="keyboard-hint">也可以用 Tab 选中色块，再按 ← 或 → 移动。</span></p>';
+          playHint = '<p class="hint">' + ui.drag + '<span class="keyboard-hint">' + ui.keyboard + '</span></p>';
           stage += '<div class="pause-notice" id="pause-notice" role="status"></div>';
-          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="submit">' + ICONS.check + '<span>确认</span></button>' +
-            '<button type="button" class="btn btn-side btn-icon" id="pause" aria-label="暂停" title="暂停">' + ICONS.pause + "</button>" + home + "</div>";
+          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="submit">' + ICONS.check + '<span>' + ui.check + '</span></button>' +
+            '<button type="button" class="btn btn-side btn-icon" id="pause" aria-label="' + ui.pause + '" title="' + ui.pause + '">' + ICONS.pause + "</button>" + home + "</div>";
         } else {
           var mistakes = outcome.feedback.bad.filter(Boolean).length;
-          playHint = '<p class="hint miss" role="status">有 ' + mistakes + ' 个位置不正确</p>';
+          playHint = '<p class="hint miss" role="status">' + ui.mistakes(mistakes) + '</p>';
           var refs = "";
           var target = outcome.feedback.target;
           for (var j = 0; j < target.length; j++) {
             refs += '<div class="swatch" style="background:' + target[j].css + '"></div>';
           }
-          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="next">' + ICONS.arrow + '<span>下一关</span></button>' + home + "</div>";
-          reference = '<section class="answer"><p class="ref-label">正确参考顺序</p><div class="row reference">' + refs + "</div></section>";
+          dock = '<div class="dock"><button type="button" class="btn btn-commit" id="next">' + ICONS.arrow + '<span>' + ui.next + '</span></button>' + home + "</div>";
+          reference = '<section class="answer"><p class="ref-label">' + ui.reference + '</p><div class="row reference">' + refs + "</div></section>";
         }
         app.innerHTML =
           '<section class="sheet">' +
-          '<header class="top"><div class="current"><strong class="lv">第 ' + level + ' 关</strong><span class="sep">·</span><strong>' + CHANNELS[channel].label + "</strong></div>" +
+          '<header class="top"><div class="current"><strong class="lv">' + ui.level(level) + '</strong><span class="sep">·</span><strong>' + ui.modes[channel] + "</strong></div>" +
           '<div class="time" id="elapsed">' + timeText + "</div></header>" +
           '<p class="meta">' + metaLine(channel, step, count) + "</p>" +
           playHint +
@@ -991,7 +1109,7 @@
       var byId = {};
       for (var i = 0; i < tiles.length; i++) byId[tiles[i].id] = tiles[i];
       tiles = Array.from(nodes, function (node, index) {
-        node.setAttribute("aria-label", "色块 " + (index + 1));
+        node.setAttribute("aria-label", ui.tile(index + 1));
         return byId[node.dataset.id];
       });
     }
@@ -1155,6 +1273,7 @@
       if (e.target.id === "confirm") closeResetConfirm();
     });
 
+    updateLanguage();
     render();
   </script>
 </body>
